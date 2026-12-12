@@ -10,27 +10,17 @@ the shortage notebook, and reports come later.
 
 ![Sales invoice screen](docs/screenshots/sales-invoice.png)
 
-Rendered from the built bundle at 1280x668 (the client area of the reference
-window). The screen it was matched against is
+Rendered from the built bundle at 1280x688: the whole window, as she sees it.
+The 20px title bar across the top is drawn by the screenshot harness, not by the
+app — under pywebview the OS draws that bar, so the page never draws one. The
+screen it was matched against is
 [`docs/reference/sales-invoice-reference.jpg`](docs/reference/sales-invoice-reference.jpg);
 region-by-region crops of the two, with the measured offsets, are in
 [`docs/screenshots/reference-comparison.png`](docs/screenshots/reference-comparison.png).
 
-Two more renders show the app rather than the reference: the launch state, with
-no invoice lines ([launch-empty.png](docs/screenshots/launch-empty.png)), and the
-same screen after a different item is added
-([second-item.png](docs/screenshots/second-item.png)):
-
-```bash
-python tools/screenshot.py --out /tmp/launch-empty.png
-python tools/screenshot.py --seed-item 64120 --out /tmp/second-item.png
-```
-
-The comparison render is seeded with the reference's own invoice values
-(`--fixture reference`, `tools/reference_fixture.py`) so the pixel comparison
-measures geometry and typography instead of the difference between two sets of
-digits. The fixture is a harness switch only: the app always opens on an empty
-invoice and nothing in `pharma_track` imports it.
+The render opens on the reference's own invoice line (`INVOICE_SEED` in
+`frontend/src/infrastructure/seed.ts`), so the comparison measures geometry and
+typography rather than the difference between two sets of digits.
 
 ## Run it
 
@@ -57,17 +47,14 @@ To render the built bundle and screenshot it on a machine without a web engine
 
 ```bash
 sh tools/fetch-font.sh                                    # Tahoma-metric face, harness only
-python tools/screenshot.py --fixture reference --out /tmp/screen.png
+python tools/screenshot.py --out /tmp/screen.png          # 1280x688, title bar included
 python tools/compare.py --render /tmp/screen.png --out /tmp/compare.png
-python tools/landmarks.py --render /tmp/screen.png
 ```
 
-`--fixture reference` renders the reference screenshot's own invoice values;
-leave it out to render the demo invoice the app really opens with.
-
-`screenshot.py` serves `dist/` with a stand-in for `window.pywebview` that calls
-the real Python procedures over localhost, so the bridge, the subscription hub
-and the state pushes are the app's own. Only the window is substituted.
+`screenshot.py` serves `dist/` to headless Chrome, injects the pywebview stub and
+the OS title bar, and writes the whole window. `--no-titlebar` writes the
+1280x668 client area instead; `compare.py --no-titlebar` compares client areas
+against each other. The title bar is harness-only: the app never draws it.
 
 ## Keyboard
 
@@ -132,13 +119,12 @@ Matched, measured against the reference:
 
 * the ten modules, the fourteen toolbar actions in their groups, the invoice
   header fields and the four payment kinds;
-* the 22 grid columns in the reference's order, at the reference's own widths:
+* the 19 grid columns in the reference's order, at the reference's own widths:
   the separator run across the reference's grid header gives the boundaries
-  81, 207, 263, 455, 493, 538, 583, 627, 663, 701, 748, 795, 835, 875, 913,
-  946, 1005, 1051, 1179, 1266, and the grid spans 81..1266 = 1185px. The one
-  unresolved stretch (455..263, 192px) holds the three columns between
-  `م.الربح` and `مكان الصنف`, and the 126px column at the left edge holds
-  `الشركة` and `ملاحظات`; both are split so all 22 headers fit in 1185px;
+  81, 207, 262, 454, 492, 538, 583, 627, 663, 701, 748, 795, 835, 875, 914,
+  946, 1004, 1050, 1178, 1266, and the grid spans 81..1266 = 1185px. Its
+  nineteen labels map one for one onto the columns; the 192px column is
+  `مكان الصنف` and the 126px one is `ملاحظات`, neither split;
 * the band structure: 12px menu bar, 35px title band, invoice header with the
   totals strip, item grid, horizontal scrollbar, then the info strip, the
   warning ticker, the status bar and the footer band;
@@ -153,25 +139,27 @@ Matched, measured against the reference:
 
 Not matched, and why:
 
-* **Font, in the screenshots only.** The shipped CSS names Tahoma first, which
-  is what the target Windows machines have. A Linux render machine has none, so
-  `tools/screenshot.py` injects an `@font-face` for Tahoma that points at Wine's
-  metric-compatible clone, fetched by `tools/fetch-font.sh` and deliberately not
-  committed (it is LGPL, not ours to ship). Without that font the harness falls
-  back to Noto Sans Arabic, which is wider and visibly looser.
+* **The title bar's close button.** The reference shows ink for only two of its
+  three window buttons: x1272..1280 in its title bar reads flat face, so the
+  close button is clipped by the window edge or not drawn. The harness draws all
+  three, because a real window has three, which costs 0.1 on that region.
+* **Font.** The CSS names Tahoma first, and the build inlines Wine's
+  metric-compatible clone (fetched by `tools/fetch-font.sh`, deliberately not
+  committed: it is LGPL) as a data URL, so the page has the same metrics on a
+  machine that has no Tahoma. Noto Sans Arabic stays in the chain as a real
+  fallback if that face is missing.
 * **Icons.** The incumbent's toolbar icons are its own artwork. These are
   redrawings on a 16px grid in the same Windows-98 idiom — document, floppy,
   printer, gear, page with a plus, bin, magnifier with + and -, box with a plus,
   person, list, calculator, bar chart, return arrow — so the column reads the
   same at a glance, but the glyphs are not identical.
-* **Two ambiguous stretches.** Where the reference's header gives no separator
-  (192px between `م.الربح` and `مكان الصنف`, 126px at the left edge) the widths
-  are split evenly rather than measured, so those columns may be a few pixels
-  off the reference's.
-* **Some cell values.** The reference's `تاريخ ف` cell shows `4.76` where the
-  model puts the batch expiry, and its profit column shows a margin computed
-  from a price the rest of the row does not show. The values here are
-  internally consistent instead.
+* **Digit metrics.** The reference is GDI-hinted Tahoma: its cell digits advance
+  5px and are 6px tall, where this engine advances 5.56px and draws them 8px
+  tall. The grid body is set to 9px to land closest; closing the rest needs a
+  hinted bitmap face, not CSS.
+* **Two cell values.** The reference's الكمية cell is empty and its expiry cell
+  reads `1.08/2028`; the model keeps the quantity in الكمية and the expiry as
+  `08/2028`, so those two cells differ by construction.
 * **The ticker** is a CSS marquee; the reference's is a Delphi marquee, so the
   scroll speed and the exact starting offset differ.
 * **The status bar clock** is pushed from Python once a second; in a screenshot
