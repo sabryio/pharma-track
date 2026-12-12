@@ -8,3 +8,4 @@ frontend/node_modules/
 *.tsbuildinfo
 .DS_Store
 /tmp/
+tools/fonts/

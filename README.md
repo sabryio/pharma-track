@@ -33,6 +33,7 @@ To render the built bundle and screenshot it on a machine without a web engine
 (this is how the image above was produced):
 
 ```bash
+sh tools/fetch-font.sh          # Tahoma-metric face, harness only, not committed
 python tools/screenshot.py --out /tmp/screen.png
 python tools/compare.py --render /tmp/screen.png --out /tmp/compare.png
 python tools/landmarks.py --render /tmp/screen.png
@@ -102,8 +103,13 @@ Matched, measured against the reference:
 
 * the ten modules, the fourteen toolbar actions in their groups, the invoice
   header fields and the four payment kinds;
-* the 22 grid columns in the reference's order, with the widths measured off
-  the reference header (the right-hand block lands within 3px);
+* the 22 grid columns in the reference's order, at the reference's own widths:
+  the separator run across the reference's grid header gives the boundaries
+  81, 207, 263, 455, 493, 538, 583, 627, 663, 701, 748, 795, 835, 875, 913,
+  946, 1005, 1051, 1179, 1266, and the grid spans 81..1266 = 1185px. The one
+  unresolved stretch (455..263, 192px) holds the three columns between
+  `م.الربح` and `مكان الصنف`, and the 126px column at the left edge holds
+  `الشركة` and `ملاحظات`; both are split so all 22 headers fit in 1185px;
 * the band structure: 12px menu bar, 35px title band, invoice header with the
   totals strip, item grid, horizontal scrollbar, then the info strip, the
   warning ticker, the status bar and the footer band;
@@ -112,16 +118,21 @@ Matched, measured against the reference:
 
 Not matched, and why:
 
-* **Font.** The reference is Tahoma on Windows. This machine has no Tahoma, so
-  the screenshots render with Noto Sans Arabic, which is wider: some labels sit
-  a few pixels off and the product name fills its column completely.
-* **Icons.** The incumbent's toolbar icons are its own artwork. These are small
-  redrawings in the same Windows-98 idiom, so the column reads the same at a
-  glance but the glyphs are not identical.
-* **Column widths in the middle.** The reference's own widths leave no room for
-  all 22 columns (its middle block is narrower than the 22 headers need). All
-  22 are here, in order; the middle block is squeezed to about 32px per column
-  and `مكان الصنف` is wider than the reference's to keep the total at 1210px.
+* **Font, in the screenshots only.** The shipped CSS names Tahoma first, which
+  is what the target Windows machines have. A Linux render machine has none, so
+  `tools/screenshot.py` injects an `@font-face` for Tahoma that points at Wine's
+  metric-compatible clone, fetched by `tools/fetch-font.sh` and deliberately not
+  committed (it is LGPL, not ours to ship). Without that font the harness falls
+  back to Noto Sans Arabic, which is wider and visibly looser.
+* **Icons.** The incumbent's toolbar icons are its own artwork. These are
+  redrawings on a 16px grid in the same Windows-98 idiom — document, floppy,
+  printer, gear, page with a plus, bin, magnifier with + and -, box with a plus,
+  person, list, calculator, bar chart, return arrow — so the column reads the
+  same at a glance, but the glyphs are not identical.
+* **Two ambiguous stretches.** Where the reference's header gives no separator
+  (192px between `م.الربح` and `مكان الصنف`, 126px at the left edge) the widths
+  are split evenly rather than measured, so those columns may be a few pixels
+  off the reference's.
 * **Some cell values.** The reference's `تاريخ ف` cell shows `4.76` where the
   model puts the batch expiry, and its profit column shows a margin computed
   from a price the rest of the row does not show. The values here are

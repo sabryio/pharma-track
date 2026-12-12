@@ -130,6 +130,7 @@ export function ItemsGrid({
                         key={column.key}
                         className={[
                           `grid__cell--${column.align}`,
+                          column.key === "name" ? "grid__cell--spill" : "",
                           isActive ? "grid__cell--active" : "",
                         ]
                           .filter(Boolean)

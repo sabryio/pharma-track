@@ -29,6 +29,10 @@ from urllib.parse import parse_qs, urlparse
 ROOT = Path(__file__).resolve().parent.parent
 DIST = ROOT / "dist"
 STUB = ROOT / "tools" / "pywebview_stub.js"
+#: A Tahoma-metric face for the harness only (Wine's metric-compatible clone).
+#: It is fetched, not committed: tools/fetch-font.sh. The shipped CSS names
+#: Tahoma, which is what the target Windows machines have.
+HARNESS_FONT = ROOT / "tools" / "fonts" / "tahoma.ttf"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -96,6 +100,12 @@ def build_handler(api: PharmacyApi, window: StandInWindow) -> type[BaseHTTPReque
                     cursor = len(window.events)
                 self._json({"events": events, "cursor": cursor})
                 return
+            if parsed.path == "/__fonts/tahoma.ttf":
+                if not HARNESS_FONT.exists():
+                    self._send(HTTPStatus.NOT_FOUND, b"no harness font", "text/plain")
+                    return
+                self._send(HTTPStatus.OK, HARNESS_FONT.read_bytes(), "font/ttf")
+                return
             if parsed.path == "/__names":
                 self._json({"names": _procedure_names(api)})
                 return
@@ -107,6 +117,7 @@ def build_handler(api: PharmacyApi, window: StandInWindow) -> type[BaseHTTPReque
                 stub = (
                     "<script>window.__PHARMA_TRACK_SYNC_BRIDGE__=true;</script>"
                     '<script src="/__pywebview_stub.js"></script>'
+                    + _harness_font_style()
                 )
                 html = html.replace("</head>", f"  {stub}\n  </head>", 1)
                 self._send(HTTPStatus.OK, html.encode("utf-8"), "text/html; charset=utf-8")
@@ -141,6 +152,17 @@ def build_handler(api: PharmacyApi, window: StandInWindow) -> type[BaseHTTPReque
             self._json({"ok": True, "result": result})
 
     return Handler
+
+
+def _harness_font_style() -> str:
+    """The @font-face that makes `font-family: Tahoma` resolve in the harness."""
+    if not HARNESS_FONT.exists():
+        return ""
+    return (
+        "<style>@font-face{font-family:Tahoma;"
+        'src:url("/__fonts/tahoma.ttf") format("truetype");'
+        "font-weight:normal;font-style:normal;}</style>"
+    )
 
 
 def _procedure_names(api: PharmacyApi) -> list[str]:

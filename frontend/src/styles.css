@@ -540,7 +540,7 @@ button {
 
 .grid-panel {
   position: absolute;
-  top: 37px;
+  top: 36px;
   left: 1px;
   right: 11px;
   bottom: 0;
@@ -590,14 +590,14 @@ button {
 }
 
 .grid {
-  width: 1210px;
+  width: 1185px;
   border-collapse: collapse;
   table-layout: fixed;
   background: #fff;
 }
 
 .grid th {
-  height: 17px;
+  height: 16px;
   padding: 0 1px;
   border-left: 1px solid #c0c0c0;
   border-bottom: 1px solid #a0a0a0;
@@ -644,6 +644,12 @@ button {
 .grid__cell--active {
   outline: 1px solid #ffffff;
   outline-offset: -2px;
+}
+
+/* The product name is longer than its column in the reference too, and the
+   incumbent lets it run past the cell edge instead of clipping it. */
+.grid td.grid__cell--spill {
+  overflow: visible;
 }
 
 .grid__editor {
