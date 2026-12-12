@@ -6,9 +6,10 @@ best alignment offset plus the mean absolute pixel difference for each region.
 
     python3 tools/compare.py --render /tmp/screen.png --out /tmp/compare.png
 
-The reference is 1280x688 including the Windows title bar; the render is the
-webview content only (1280x668), so the reference is cropped to its client area
-before anything is compared.
+Both images are whole windows (1280x688): the reference's own title bar and the
+one tools/screenshot.py draws for it. The regions below are in client-area
+coordinates and are shifted down by the title bar when both images carry it
+(--no-titlebar compares 1280x668 client areas instead).
 """
 
 from __future__ import annotations
@@ -21,7 +22,7 @@ from PIL import Image, ImageChops, ImageDraw, ImageStat
 ROOT = Path(__file__).resolve().parent.parent
 REFERENCE = ROOT / "docs" / "reference" / "sales-invoice-reference.jpg"
 
-#: Windows title bar height in the reference capture.
+#: Windows title bar height in the reference capture, and in the render.
 REFERENCE_TITLE_BAR = 20
 
 #: name -> (left, top, right, bottom) in client-area coordinates.
@@ -35,6 +36,8 @@ REGIONS: dict[str, tuple[int, int, int, int]] = {
     "grid-row": (75, 214, 1270, 250),
     "toolbar": (0, 25, 80, 470),
     "bottombar": (0, 560, 1280, 668),
+    "titlebar": (0, -20, 1280, 0),
+    "window": (0, -20, 1280, 668),
 }
 
 
@@ -72,17 +75,22 @@ def main() -> None:
     parser.add_argument("--render", type=Path, required=True)
     parser.add_argument("--reference", type=Path, default=REFERENCE)
     parser.add_argument("--out", type=Path, default=Path("/tmp/compare.png"))
+    parser.add_argument(
+        "--no-titlebar",
+        dest="titlebar",
+        action="store_false",
+        help="both images are client areas only (1280x668)",
+    )
     args = parser.parse_args()
 
-    reference_full = Image.open(args.reference).convert("RGB")
-    reference = reference_full.crop(
-        (0, REFERENCE_TITLE_BAR, reference_full.width, reference_full.height)
-    )
+    shift = REFERENCE_TITLE_BAR if args.titlebar else 0
+    reference = Image.open(args.reference).convert("RGB")
     render = Image.open(args.render).convert("RGB")
 
     rows: list[tuple[str, Image.Image, Image.Image, str]] = []
     print(f"{'region':<16}{'dx':>4}{'dy':>4}{'mean|diff|':>12}")
     for name, box in REGIONS.items():
+        box = (box[0], box[1] + shift, box[2], box[3] + shift)
         left = _crop(reference, box)
         right = _crop(render, box)
         dx, dy, mean = _best_offset(left, right)

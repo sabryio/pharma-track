@@ -1,5 +1,10 @@
 """Render the built bundle in a stand-in window and save a screenshot.
 
+The reference capture is a whole Windows window (1280x688): a 20px title bar
+the OS draws, then the 1280x668 client area the app fills. pywebview lets the
+OS draw that bar, so the app must not draw one; this harness adds it to the
+page it serves, for the comparison only (--no-titlebar turns it off).
+
 Why this exists: pywebview needs a real web engine (WebView2 on Windows, GTK or
 Qt elsewhere). A headless Linux box has none, so the screen cannot be started
 the normal way there. This tool serves `dist/` to Chrome together with a
@@ -33,6 +38,8 @@ STUB = ROOT / "tools" / "pywebview_stub.js"
 #: It is fetched, not committed: tools/fetch-font.sh. The shipped CSS names
 #: Tahoma, which is what the target Windows machines have.
 HARNESS_FONT = ROOT / "tools" / "fonts" / "tahoma.ttf"
+#: The OS title bar the reference capture includes, measured off its top 20px.
+TITLEBAR_HEIGHT = 20
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
@@ -70,7 +77,41 @@ class StandInWindow:
         self.state = StandInState(self.events, self.lock)
 
 
-def build_handler(api: PharmacyApi, window: StandInWindow) -> type[BaseHTTPRequestHandler]:
+def _titlebar_style() -> str:
+    """The OS title bar's own look, measured off the reference's top 20px."""
+    return (
+        "<style>"
+        f".hz-titlebar{{position:fixed;inset:0 0 auto 0;height:{TITLEBAR_HEIGHT}px;"
+        "background:linear-gradient(#eff4f8 75%,#f6f7f8);z-index:99;"
+        'font-family:Tahoma,sans-serif;direction:ltr}'
+        ".hz-titlebar .hz-icon{position:absolute;left:2px;top:3px;width:10px;height:10px;"
+        "background:#2b66c9;border:1px solid #1b4f9c}"
+        ".hz-titlebar .hz-title{position:absolute;left:15px;right:60px;top:0;height:20px;"
+        "line-height:17px;direction:rtl;text-align:left;font-size:8px;color:#111;"
+        "white-space:nowrap;overflow:hidden}"
+        ".hz-titlebar .hz-btn{position:absolute;top:3px;width:7px;height:7px}"
+        ".hz-titlebar .hz-min{left:1229px;border-bottom:2px solid #333;height:5px}"
+        ".hz-titlebar .hz-max{left:1260px;border:1px solid #333;border-top-width:2px}"
+        ".hz-titlebar .hz-close{left:1272px;background:"
+        "linear-gradient(45deg,transparent 44%,#333 44%,#333 56%,transparent 56%),"
+        "linear-gradient(-45deg,transparent 44%,#333 44%,#333 56%,transparent 56%)}"
+        f".stage{{margin-top:{TITLEBAR_HEIGHT}px}}"
+        "</style>"
+    )
+
+
+def _titlebar_markup() -> str:
+    """The bar itself: icon, the window's own title, the three window buttons."""
+    return (
+        '<div class="hz-titlebar" aria-hidden="true">'
+        '<span class="hz-icon"></span>'
+        '<span class="hz-title">[e-Plus 13.0.92] - [فاتورة بيع - توصيل منزلى]</span>'
+        '<i class="hz-btn hz-min"></i><i class="hz-btn hz-max"></i>'
+        '<i class="hz-btn hz-close"></i></div>'
+    )
+
+
+def build_handler(api: PharmacyApi, window: StandInWindow, with_titlebar: bool = True) -> type[BaseHTTPRequestHandler]:
     """Builds the request handler that serves the bundle and the bridge."""
     call_lock = threading.Lock()
 
@@ -121,8 +162,11 @@ def build_handler(api: PharmacyApi, window: StandInWindow) -> type[BaseHTTPReque
                     "<script>window.__PHARMA_TRACK_SYNC_BRIDGE__=true;</script>"
                     '<script src="/__pywebview_stub.js"></script>'
                     + _harness_font_style()
+                    + (_titlebar_style() if with_titlebar else "")
                 )
                 html = html.replace("</head>", f"  {stub}\n  </head>", 1)
+                if with_titlebar:
+                    html = html.replace("<body>", "<body>\n" + _titlebar_markup(), 1)
                 self._send(HTTPStatus.OK, html.encode("utf-8"), "text/html; charset=utf-8")
                 return
             candidate = (DIST / parsed.path.lstrip("/")).resolve()
@@ -211,6 +255,12 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=668)
+    parser.add_argument(
+        "--no-titlebar",
+        dest="titlebar",
+        action="store_false",
+        help="render the client area only (the app never draws the OS title bar)",
+    )
     parser.add_argument("--out", type=Path, default=Path("/tmp/pharma-track-screen.png"))
     parser.add_argument("--settle-ms", type=int, default=1500)
     parser.add_argument(
@@ -246,7 +296,8 @@ def main() -> None:
         # empty one. The app itself always opens on an empty invoice.
         api.add_item({"code": args.seed_item, "quantity": 1})
 
-    server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(api, window))
+    height = args.height + (TITLEBAR_HEIGHT if args.titlebar else 0)
+    server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(api, window, args.titlebar))
     port = server.server_address[1]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -262,7 +313,7 @@ def main() -> None:
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-extensions",
-        f"--window-size={args.width},{args.height}",
+        f"--window-size={args.width},{height}",
         f"--virtual-time-budget={args.settle_ms}",
         f"--screenshot={args.out}",
         f"http://127.0.0.1:{port}/",
