@@ -454,8 +454,8 @@ button {
 }
 
 .totals__table {
-  flex: 0 0 556px;
-  width: 556px;
+  flex: 0 0 520px;
+  width: 520px;
   border-collapse: collapse;
   table-layout: fixed;
 }

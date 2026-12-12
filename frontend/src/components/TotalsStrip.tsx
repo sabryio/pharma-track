@@ -18,7 +18,7 @@ const COLUMNS: TotalsColumn[] = [
   { key: "discount_percent", label: "خصم %", width: 40 },
   { key: "discount_amount", label: "خصم ق", width: 44 },
   { key: "rate", label: "م.النو...", width: 56 },
-  { key: "notes", label: "ملاحظات", width: 190 },
+  { key: "notes", label: "ملاحظات", width: 154 },
   { key: "tax", label: "الضريبة", width: 56 },
 ];
 
