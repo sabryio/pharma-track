@@ -1,0 +1,918 @@
+/* pharma-track — sales invoice screen.
+ *
+ * Geometry and colours are measured off the reference screenshot of the
+ * incumbent screen (1280x688 window, 1280x668 client area). Everything is px,
+ * flat, 1px bordered: no rounded corners, no shadows, no gradients except the
+ * classic 3D bevels.
+ *
+ * Vertical map of the client area, as measured:
+ *   0     menu bar          (12)
+ *   11    title band        (35)
+ *   46    invoice header    (97, totals strip 99..143)
+ *   143   items section     (445, grid panel 180..588)
+ *   588   horizontal scroll (8)
+ *   596   info strip        (12)
+ *   608   warning ticker    (17)
+ *   625   status bar        (16)
+ *   641   footer band       (27)
+ *
+ * Font: Tahoma is what the target Windows machines have and what the reference
+ * uses. The fallbacks are for machines that do not (Linux CI, macOS): Noto
+ * Sans Arabic is the closest Arabic sans available there.
+ */
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: Tahoma, "Segoe UI", "Noto Sans Arabic", Arial, sans-serif;
+  font-size: 11px;
+  line-height: 1.15;
+  color: #000;
+  background: #f0f0f0;
+  direction: rtl;
+  overflow: hidden;
+  cursor: default;
+  user-select: none;
+}
+
+button,
+input,
+select {
+  font-family: inherit;
+  font-size: inherit;
+  color: inherit;
+}
+
+input,
+select {
+  direction: rtl;
+  outline: none;
+}
+
+button {
+  cursor: default;
+}
+
+/* ─── Shell ──────────────────────────────────────────────────────────────── */
+
+.app {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 1024px;
+  min-height: 560px;
+  background: #f0f0f0;
+}
+
+/* ─── Top module bar ─────────────────────────────────────────────────────── */
+
+.menubar {
+  flex: 0 0 12px;
+  display: flex;
+  align-items: stretch;
+  justify-content: flex-start;
+  padding: 0 2px;
+  background: #f2f2f2;
+  border-bottom: 1px solid #c0c0c0;
+}
+
+.menubar__tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 4px 0 0;
+  color: #444;
+  font-size: 9px;
+}
+
+.menubar__list {
+  display: flex;
+  align-items: stretch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menubar__item {
+  display: flex;
+  align-items: center;
+  padding: 0 6px;
+  font-size: 10px;
+  color: #444;
+  white-space: nowrap;
+}
+
+.menubar__item:hover {
+  background: #cce4f7;
+}
+
+/* ─── Screen title ───────────────────────────────────────────────────────── */
+
+.title-band {
+  position: relative;
+  flex: 0 0 35px;
+}
+
+.title-band__text {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  font-size: 19px;
+  font-weight: bold;
+  color: #e4a943;
+}
+
+/* ─── Body: toolbar column + workspace ───────────────────────────────────── */
+
+.body {
+  /* The toolbar column sits on the left and the form on the right, so this row
+     runs left-to-right while its contents are right-to-left. */
+  direction: ltr;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.toolbar {
+  position: relative;
+  top: -4px;
+  flex: 0 0 79px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0 0 0;
+  background: #dfe0e1;
+  border-left: 1px solid #c0c0c0;
+}
+
+.toolbar__item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  height: 31px;
+  padding: 0 2px;
+  border: 1px solid transparent;
+  background: none;
+  color: #1a1a1a;
+}
+
+.toolbar__item:hover {
+  border-color: #a8c4dc;
+  background: #eaf2fa;
+}
+
+.toolbar__item--pressed {
+  border-color: #7f9db9;
+  background: #cfe3f5;
+}
+
+.toolbar__item--disabled {
+  color: #8a8a8a;
+}
+
+.toolbar__label {
+  font-size: 8px;
+  line-height: 9px;
+  white-space: nowrap;
+}
+
+.toolbar__rule {
+  height: 1px;
+  margin: 2px 3px;
+  background: #c4c5c6;
+  border-bottom: 1px solid #eef0f1;
+}
+
+.workspace {
+  direction: rtl;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ─── Invoice header ─────────────────────────────────────────────────────── */
+
+.top-area {
+  position: relative;
+  flex: 0 0 97px;
+}
+
+.ih-label {
+  position: absolute;
+  top: -14px;
+  right: 15px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.ih-fields {
+  position: absolute;
+  top: 0;
+  right: 15px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 18px;
+}
+
+.ih-types {
+  position: absolute;
+  top: 18px;
+  right: 15px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 18px;
+}
+
+.ih-types__label {
+  font-size: 11px;
+}
+
+.field-label {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.field-input {
+  height: 17px;
+  padding: 0 3px;
+  border: 1px solid #7f9db9;
+  background: #fff;
+  font-size: 11px;
+}
+
+.field-input--w30 {
+  width: 30px;
+  text-align: center;
+}
+
+.field-input--w26 {
+  width: 26px;
+  text-align: center;
+}
+
+.field-input--w92 {
+  width: 92px;
+  text-align: center;
+  font-weight: bold;
+}
+
+.field-combo {
+  display: flex;
+  align-items: center;
+  height: 17px;
+  padding: 0 2px;
+  border: 1px solid #7f9db9;
+  background: #fff;
+}
+
+.field-combo__arrow {
+  width: 11px;
+  height: 15px;
+  margin-right: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 1px solid #d0d0d0;
+  background: #f0f0f0;
+  font-size: 7px;
+  color: #444;
+}
+
+.field-button {
+  width: 22px;
+  height: 17px;
+  padding: 0;
+  border: 1px solid #7f9db9;
+  background: #f0f0f0;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.radio {
+  padding: 0;
+  border: none;
+  background: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.radio__dot {
+  width: 11px;
+  height: 11px;
+  border: 1px solid #6d6d6d;
+  border-radius: 50%;
+  background: #fff;
+}
+
+.radio--on .radio__dot {
+  border: 3px solid #0a63b0;
+  background: #fff;
+}
+
+.radio--on .radio__text {
+  color: #e07b00;
+  font-weight: bold;
+}
+
+/* Search box above the address list */
+
+.search-row {
+  position: absolute;
+  top: -1px;
+  left: -5px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.search-input {
+  width: 95px;
+  height: 19px;
+  padding: 0 3px;
+  border: 1px solid #7f9db9;
+  background: #fff;
+}
+
+.search-button {
+  width: 20px;
+  height: 19px;
+  padding: 0;
+  border: 1px solid #7f9db9;
+  background: #f0f0f0;
+  line-height: 1;
+}
+
+.search-select {
+  width: 125px;
+  height: 19px;
+  padding: 0 2px;
+  border: 1px solid #7f9db9;
+  background: #fff;
+}
+
+/* Address book */
+
+.addresses {
+  position: absolute;
+  top: 29px;
+  left: -5px;
+  width: 220px;
+}
+
+.addresses__caption {
+  margin-bottom: 1px;
+  font-size: 11px;
+  font-weight: bold;
+  text-align: left;
+}
+
+.addr-table {
+  width: 220px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  border: 1px solid #7f9db9;
+  background: #fff;
+}
+
+.addr-table th {
+  height: 17px;
+  border: 1px solid #c0c0c0;
+  background: #f0f0f0;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.addr-table td {
+  height: 17px;
+  border: 1px solid #c0c0c0;
+  text-align: center;
+  font-size: 11px;
+}
+
+.addr-table tr.is-selected td {
+  background: #0078d7;
+  color: #fff;
+}
+
+.addr-scroll {
+  position: relative;
+  height: 8px;
+  margin-top: 2px;
+  border: 1px solid #c0c0c0;
+  background: #f0f0f0;
+}
+
+.addr-scroll__thumb {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  right: 2px;
+  width: 45%;
+  border: 1px solid #a0a0a0;
+  background: #d8d8d8;
+}
+
+/* Totals strip */
+
+.totals {
+  position: absolute;
+  top: 53px;
+  left: 220px;
+  right: 24px;
+  height: 44px;
+  display: flex;
+  border: 1px solid #7f9db9;
+  background: #fff;
+}
+
+.totals__address {
+  flex: 1 1 auto;
+  background: #d7e5f2;
+}
+
+.totals__table {
+  flex: 0 0 556px;
+  width: 556px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.totals__table th {
+  height: 21px;
+  border-left: 1px solid #c0c0c0;
+  border-bottom: 1px solid #c0c0c0;
+  font-size: 11px;
+  font-weight: bold;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.totals__table td {
+  height: 21px;
+  border-left: 1px solid #c0c0c0;
+  font-size: 11px;
+  font-weight: bold;
+  text-align: center;
+  color: #00007f;
+  white-space: nowrap;
+}
+
+.totals__count {
+  background: #0078d7;
+  color: #fff !important;
+}
+
+.totals__after {
+  background: #ffdede;
+  color: #c00000 !important;
+}
+
+.totals__arrow {
+  color: #444 !important;
+}
+
+/* ─── Items section ──────────────────────────────────────────────────────── */
+
+.items {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.section-label {
+  position: absolute;
+  top: 9px;
+  right: 15px;
+  font-size: 11px;
+  font-weight: bold;
+}
+
+.tabs {
+  position: absolute;
+  top: 22px;
+  left: -5px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+}
+
+.tab {
+  height: 15px;
+  padding: 0 9px;
+  border: 1px solid #a0a0a0;
+  border-bottom: none;
+  background: #e8e8e8;
+  font-size: 11px;
+  display: flex;
+  align-items: center;
+}
+
+.tab--active {
+  background: #f0f0f0;
+  font-weight: bold;
+  height: 16px;
+  margin-bottom: -1px;
+}
+
+.grid-panel {
+  position: absolute;
+  top: 37px;
+  left: 1px;
+  right: 11px;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #a0a0a0;
+  border-bottom: none;
+  background: #f0f0f0;
+}
+
+.grid-toolstrip {
+  flex: 0 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  border-bottom: 1px solid #c0c0c0;
+  background: #f0f0f0;
+}
+
+.grid-toolstrip__stock {
+  font-size: 10px;
+  color: #9a9a9a;
+}
+
+.grid-toolstrip__buttons {
+  display: flex;
+  gap: 2px;
+}
+
+.grid-toolstrip__button {
+  width: 15px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid #a0a0a0;
+  background: #f4f4f4;
+  font-size: 9px;
+  line-height: 1;
+  color: #333;
+}
+
+.grid-scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.grid {
+  width: 1210px;
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: #fff;
+}
+
+.grid th {
+  height: 17px;
+  padding: 0 1px;
+  border-left: 1px solid #c0c0c0;
+  border-bottom: 1px solid #a0a0a0;
+  background: #e4e5e6;
+  font-size: 10px;
+  font-weight: bold;
+  text-align: center;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.grid td {
+  height: 16px;
+  padding: 0 2px;
+  border-left: 1px solid #c0c0c0;
+  border-bottom: 1px solid #e0e0e0;
+  font-size: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.grid__row--selected td {
+  background: #0078d7;
+  color: #fff;
+}
+
+.grid__row--blank td {
+  background: #fff;
+  color: #000;
+}
+
+.grid__cell--end {
+  text-align: left;
+}
+
+.grid__cell--center {
+  text-align: center;
+}
+
+.grid__cell--start {
+  text-align: right;
+}
+
+.grid__cell--active {
+  outline: 1px solid #ffffff;
+  outline-offset: -2px;
+}
+
+.grid__editor {
+  position: relative;
+  z-index: 5;
+  width: 100%;
+  height: 14px;
+  padding: 0 1px;
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  font-size: 10px;
+  text-align: inherit;
+}
+
+.grid-hscroll {
+  flex: 0 0 9px;
+  display: flex;
+  align-items: center;
+  border: 1px solid #a0a0a0;
+  border-top: none;
+  background: #f0f0f0;
+}
+
+.grid-hscroll__button {
+  width: 14px;
+  height: 7px;
+  padding: 0;
+  border: 1px solid #a0a0a0;
+  background: #f4f4f4;
+  font-size: 6px;
+  line-height: 1;
+  color: #333;
+}
+
+.grid-hscroll__track {
+  position: relative;
+  flex: 1 1 auto;
+  height: 7px;
+  margin: 0 2px;
+  background: #f0f0f0;
+}
+
+.grid-hscroll__thumb {
+  position: absolute;
+  top: 0;
+  height: 7px;
+  border: 1px solid #a0a0a0;
+  background: #d8d8d8;
+}
+
+/* ─── Bottom strips ──────────────────────────────────────────────────────── */
+
+.bottombar {
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 72px;
+}
+
+.info-strip {
+  flex: 0 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px;
+  background: #f0f0f0;
+  font-size: 10px;
+}
+
+.info-strip__label {
+  color: #444;
+}
+
+.info-strip__value {
+  color: #000;
+}
+
+.info-strip__sep {
+  color: #b0b0b0;
+}
+
+.info-strip__message {
+  font-weight: bold;
+}
+
+.ticker {
+  position: relative;
+  flex: 0 0 17px;
+  overflow: hidden;
+  background: #f0f0f0;
+}
+
+.ticker__track {
+  position: absolute;
+  top: 0;
+  right: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: bold;
+  line-height: 17px;
+  animation: ticker-scroll 240s linear infinite;
+}
+
+.ticker__segment--alert {
+  color: #cc0000;
+}
+
+.ticker__segment--ok {
+  color: #007a00;
+}
+
+.ticker__segment--plain {
+  color: #000;
+}
+
+@keyframes ticker-scroll {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.statusbar {
+  flex: 0 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  border-top: 1px solid #e2d6d6;
+  background: #f8f1f1;
+  direction: ltr;
+}
+
+.statusbar__item {
+  direction: rtl;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.statusbar__item--muted {
+  color: #7a7a7a;
+}
+
+.statusbar__item--link {
+  color: #0000cc;
+}
+
+.statusbar__item--alert {
+  color: #cc0000;
+}
+
+.statusbar__item--b2b {
+  color: #cc0000;
+  font-weight: bold;
+}
+
+.footer-band {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  background: #fff;
+  direction: ltr;
+}
+
+.footer-band__hotline {
+  font-size: 10px;
+  color: #cc0000;
+}
+
+.footer-band__session {
+  padding: 1px 8px;
+  background: #a8a8a8;
+  color: #fff;
+  font-size: 11px;
+}
+
+/* ─── Calculator ─────────────────────────────────────────────────────────── */
+
+.calculator {
+  position: absolute;
+  top: 140px;
+  left: 120px;
+  width: 196px;
+  border: 1px solid #404040;
+  background: #f0f0f0;
+  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.25);
+  z-index: 20;
+}
+
+.calculator__title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 19px;
+  padding: 0 4px;
+  background: #0a63b0;
+  color: #fff;
+  font-size: 11px;
+}
+
+.calculator__close {
+  width: 15px;
+  height: 14px;
+  padding: 0;
+  border: 1px solid #ffffff;
+  background: #d0d0d0;
+  color: #000;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.calculator__display {
+  margin: 5px;
+  height: 22px;
+  padding: 0 4px;
+  border: 1px solid #7f9db9;
+  background: #fff;
+  font-size: 14px;
+  text-align: left;
+  direction: ltr;
+  line-height: 20px;
+}
+
+.calculator__keys {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+  padding: 0 5px 6px;
+}
+
+.calculator__key {
+  height: 22px;
+  border: 1px solid #a0a0a0;
+  background: #fbfbfb;
+  font-size: 11px;
+}
+
+.calculator__key--wide {
+  grid-column: span 2;
+}
+
+.calculator__key--op {
+  background: #e8eef5;
+}
+
+/* ─── Boot and error states ──────────────────────────────────────────────── */
+
+.boot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  font-size: 12px;
+  color: #444;
+}
+
+.error-line {
+  position: absolute;
+  bottom: 82px;
+  right: 8px;
+  max-width: 620px;
+  padding: 3px 8px;
+  border: 1px solid #c00000;
+  background: #fff2f2;
+  color: #a00000;
+  font-size: 11px;
+  z-index: 30;
+}

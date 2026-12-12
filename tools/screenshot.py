@@ -1,0 +1,248 @@
+"""Render the built bundle in a stand-in window and save a screenshot.
+
+Why this exists: pywebview needs a real web engine (WebView2 on Windows, GTK or
+Qt elsewhere). A headless Linux box has none, so the screen cannot be started
+the normal way there. This tool serves `dist/` to Chrome together with a
+stand-in for `window.pywebview` (see tools/pywebview_stub.js) that talks to the
+real `PharmacyApi` over localhost. The procedures, the bridge protocol, the
+subscription hub and the state pushes are the app's own; only the window is
+substituted.
+
+    python3 tools/screenshot.py --out /tmp/screen.png
+    python3 tools/screenshot.py --width 1366 --height 736 --out /tmp/wide.png
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import subprocess
+import sys
+import threading
+import time
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+DIST = ROOT / "dist"
+STUB = ROOT / "tools" / "pywebview_stub.js"
+
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from orpc_bridge import SubscriptionHub  # noqa: E402
+from pharma_track.api import PharmacyApi  # noqa: E402
+
+
+class StandInState:
+    """The `window.state` a pywebview window exposes, recorded for the page."""
+
+    def __init__(self, events: list[tuple[str, object]], lock: threading.Lock) -> None:
+        object.__setattr__(self, "_events", events)
+        object.__setattr__(self, "_lock", lock)
+
+    def __setattr__(self, key: str, value: object) -> None:
+        if key.startswith("_"):
+            object.__setattr__(self, key, value)
+            return
+        lock: threading.Lock = object.__getattribute__(self, "_lock")
+        events: list[tuple[str, object]] = object.__getattribute__(self, "_events")
+        with lock:
+            events.append((key, value))
+
+
+class StandInWindow:
+    """The slice of a pywebview window the bridge writes to."""
+
+    def __init__(self) -> None:
+        self.events: list[tuple[str, object]] = []
+        self.lock = threading.Lock()
+        self.state = StandInState(self.events, self.lock)
+
+
+def build_handler(api: PharmacyApi, window: StandInWindow) -> type[BaseHTTPRequestHandler]:
+    """Builds the request handler that serves the bundle and the bridge."""
+    call_lock = threading.Lock()
+
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "pharma-track-fidelity/0.1"
+
+        def log_message(self, format: str, *args: object) -> None:  # noqa: A002
+            """Silences the per-request log; the tool prints its own lines."""
+
+        def _send(self, status: HTTPStatus, body: bytes, content_type: str) -> None:
+            self.send_response(status)
+            self.send_header("content-type", content_type)
+            self.send_header("content-length", str(len(body)))
+            self.send_header("cache-control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def _json(self, payload: dict[str, object]) -> None:
+            self._send(HTTPStatus.OK, json.dumps(payload).encode("utf-8"), "application/json")
+
+        def do_GET(self) -> None:  # noqa: N802
+            parsed = urlparse(self.path)
+            if parsed.path == "/__state":
+                since = int(parse_qs(parsed.query).get("since", ["0"])[0])
+                with window.lock:
+                    events = [
+                        {"key": key, "value": value}
+                        for key, value in window.events[since:]
+                    ]
+                    cursor = len(window.events)
+                self._json({"events": events, "cursor": cursor})
+                return
+            if parsed.path == "/__names":
+                self._json({"names": _procedure_names(api)})
+                return
+            if parsed.path == "/__pywebview_stub.js":
+                self._send(HTTPStatus.OK, STUB.read_bytes(), "text/javascript")
+                return
+            if parsed.path in {"/", "/index.html"}:
+                html = (DIST / "index.html").read_text(encoding="utf-8")
+                stub = (
+                    "<script>window.__PHARMA_TRACK_SYNC_BRIDGE__=true;</script>"
+                    '<script src="/__pywebview_stub.js"></script>'
+                )
+                html = html.replace("</head>", f"  {stub}\n  </head>", 1)
+                self._send(HTTPStatus.OK, html.encode("utf-8"), "text/html; charset=utf-8")
+                return
+            candidate = (DIST / parsed.path.lstrip("/")).resolve()
+            if candidate.is_file() and DIST in candidate.parents:
+                self._send(HTTPStatus.OK, candidate.read_bytes(), _content_type(candidate))
+                return
+            self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
+
+        def do_POST(self) -> None:  # noqa: N802
+            if urlparse(self.path).path != "/__call":
+                self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")
+                return
+            length = int(self.headers.get("content-length", "0"))
+            request = json.loads(self.rfile.read(length) or b"{}")
+            name = request.get("name")
+            args = request.get("args") or []
+            if not isinstance(name, str) or not hasattr(api, name):
+                self._json({"ok": False, "error": f"unknown procedure: {name}"})
+                return
+            method = getattr(api, name)
+            if not callable(method):
+                self._json({"ok": False, "error": f"not callable: {name}"})
+                return
+            try:
+                with call_lock:
+                    result = method(*args) if args else method()
+            except Exception as exc:  # noqa: BLE001 - reported to the page as a failure
+                self._json({"ok": False, "error": f"{type(exc).__name__}: {exc}"})
+                return
+            self._json({"ok": True, "result": result})
+
+    return Handler
+
+
+def _procedure_names(api: PharmacyApi) -> list[str]:
+    """The procedures pywebview would expose on the bridge object."""
+    names: list[str] = []
+    for name in dir(api):
+        if name.startswith("_"):
+            continue
+        member = getattr(api, name, None)
+        if not callable(member):
+            continue
+        if getattr(member, "_serializable", True) is False:
+            continue
+        names.append(name)
+    return sorted(names)
+
+
+def _content_type(path: Path) -> str:
+    suffix = path.suffix.lower()
+    if suffix == ".js":
+        return "text/javascript"
+    if suffix == ".css":
+        return "text/css"
+    if suffix == ".svg":
+        return "image/svg+xml"
+    if suffix == ".png":
+        return "image/png"
+    if suffix == ".woff2":
+        return "font/woff2"
+    return "application/octet-stream"
+
+
+def _chrome_binary() -> str:
+    for name in ("google-chrome", "google-chrome-stable", "chromium", "chromium-browser"):
+        found = shutil.which(name)
+        if found is not None:
+            return found
+    raise SystemExit("No Chrome/Chromium found on PATH; install one to render screenshots.")
+
+
+def main() -> None:
+    """Serves the bundle, drives Chrome headless, writes the screenshot."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--width", type=int, default=1280)
+    parser.add_argument("--height", type=int, default=668)
+    parser.add_argument("--out", type=Path, default=Path("/tmp/pharma-track-screen.png"))
+    parser.add_argument("--settle-ms", type=int, default=1500)
+    parser.add_argument(
+        "--seed-item",
+        default="63987",
+        help="item code the harness adds through add_item before the shot ('' to skip)",
+    )
+    args = parser.parse_args()
+
+    if not (DIST / "index.html").exists():
+        raise SystemExit("dist/index.html is missing: run `npm --prefix frontend run build` first.")
+
+    window = StandInWindow()
+    hub = SubscriptionHub(ready_timeout=10.0, max_pending=1024)
+    api = PharmacyApi(hub)
+    api.attach_window(window)
+
+    if args.seed_item:
+        # The reference shows an invoice with one line on it. The harness puts
+        # that line there through the real procedure, the same way a barcode
+        # scan does, so the screenshot shows a screen in use rather than an
+        # empty one. The app itself always opens on an empty invoice.
+        api.add_item({"code": args.seed_item, "quantity": 1})
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), build_handler(api, window))
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    print(f"serving dist/ on http://127.0.0.1:{port}/")
+
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    command = [
+        _chrome_binary(),
+        "--headless=new",
+        "--disable-gpu",
+        "--hide-scrollbars",
+        "--force-device-scale-factor=1",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-extensions",
+        f"--window-size={args.width},{args.height}",
+        f"--virtual-time-budget={args.settle_ms}",
+        f"--screenshot={args.out}",
+        f"http://127.0.0.1:{port}/",
+    ]
+    try:
+        completed = subprocess.run(command, capture_output=True, text=True, timeout=120)
+        if completed.returncode != 0:
+            print(completed.stdout, file=sys.stderr)
+            print(completed.stderr, file=sys.stderr)
+            raise SystemExit(f"chrome exited {completed.returncode}")
+        time.sleep(0.2)
+        print(f"wrote {args.out} ({args.out.stat().st_size} bytes)")
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()

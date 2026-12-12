@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+dist/
+node_modules/
+frontend/dist/
+frontend/node_modules/
+*.tsbuildinfo
+.DS_Store
+/tmp/
