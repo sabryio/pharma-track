@@ -37,8 +37,9 @@ export class InvoiceHeaderView extends ReactiveView {
           h("button", { class: "btn", type: "button", "aria-label": "اختيار العميل", text: "...." }),
           h("label", { text: "الرصيد الحالي للعميل" }),
           this.balance),
-        h("div", { class: "grp-title", text: "نوع الفاتورة" }),
-        this.typesBox),
+        h("div", { class: "row types-row" },
+          h("span", { class: "grp-title", text: "نوع الفاتورة" }),
+          this.typesBox)),
       h("div", { class: "row", style: "margin-top:18px" },
         h("span", { class: "sel" }, h("span", { text: "أوراو" }), h("span", { text: "⌄" })),
         h("button", { class: "btn", type: "button", "aria-label": "المزيد", text: "...." })));

@@ -27,12 +27,12 @@ export class LinesGridView extends ReactiveView {
     this.caption = h("span", { class: "t" });
     this.body = h("tbody");
 
-    const table = h("table", { class: "items" },
+    const table = h("table", { class: "items-grid" },
       h("colgroup", null, ...GRID_COLUMNS.map((c) => h("col", { style: `width:${c.width}px` }))),
       h("thead", null, h("tr", null, ...GRID_COLUMNS.map((c) => h("th", { text: c.label })))),
       this.body);
 
-    return h("div", null,
+    return h("div", { class: "items" },
       h("div", { class: "items-cap", text: "الأصنــاف" }),
       h("div", { class: "tabs", role: "tablist" },
         h("button", { class: "tab on", role: "tab", "aria-selected": "true", type: "button", text: "الأصناف" }),

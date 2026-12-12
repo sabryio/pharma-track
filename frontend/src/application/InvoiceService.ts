@@ -32,6 +32,15 @@ export class InvoiceService
     private readonly seed: InvoiceSeed,
   ) {}
 
+  /**
+   * Opens the invoice on the state the seed describes: the lines it names, in
+   * order. The composition root calls this instead of hard-coding an item code,
+   * so the screen opens from data.
+   */
+  async openFromSeed(): Promise<void> {
+    for (const code of this.seed.openingLines ?? []) await this.addByCode(code);
+  }
+
   snapshot(): InvoiceSnapshot {
     const { type, lines, selected } = this.#state;
     return Object.freeze({

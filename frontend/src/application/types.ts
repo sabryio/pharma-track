@@ -17,6 +17,8 @@ export interface Address {
 export interface InvoiceSeed {
   readonly customer: Customer;
   readonly addresses: readonly Address[];
+  /** Item codes the invoice opens with, in order. */
+  readonly openingLines?: readonly string[];
 }
 
 /** Read-only picture of the invoice at one moment. Views never touch the live state. */

@@ -38,9 +38,16 @@ invoice and nothing in `pharma_track` imports it.
 python -m venv .venv && . .venv/bin/activate
 pip install -e .
 npm --prefix frontend install
-npm --prefix frontend run build
+sh tools/fetch-font.sh                                    # Tahoma-metric face
+npm --prefix frontend run build                           # writes dist/index.html
 python main.py
 ```
+
+`frontend` is a TypeScript project with no framework: `src/domain`,
+`src/application`, `src/infrastructure` and one view class per region under
+`src/ui/views`. Its build inlines the fetched Tahoma-metric face as a data URL,
+so the page renders with the same metrics on a machine that has no Tahoma, and
+writes `dist/index.html`, which both `main.py` and the screenshot harness load.
 
 `python main.py` needs a real web engine: WebView2 on Windows, GTK or Qt
 elsewhere. The window opens maximized at 1280x688.
@@ -69,7 +76,7 @@ invoice happens.
 
 | Key | What it does |
 | --- | --- |
-| type in the search box, `Enter` | find the item by barcode, item code or name and add a line |
+| type an item code in the blue row, `Enter` | find the item by code and add a line |
 | `Enter` on a cell | edit that cell (quantity, price, the three discounts, notes) |
 | `Enter` again | commit the edit and return to the grid |
 | `Esc` | cancel the edit, close the calculator, clear the search box |
@@ -84,8 +91,11 @@ instead of doing nothing silently.
 ## How it is wired
 
 ```
-frontend/src/rpc/          the oRPC bridge transport (vendored)
-frontend/src/components/   one component per region of the screen
+frontend/src/ui/views/     one view per region of the screen (TypeScript)
+frontend/src/ui/styles/    the measured faces, borders and heights
+frontend/src/domain/       the invoice, the lines, the pricing policies
+frontend/src/application/  use cases over ports; the views never touch state
+frontend/src/infrastructure/ the product reader, the clock, the seed data
 pharma_track/api.py        PharmacyApi — one procedure per verb the page needs
 pharma_track/sale.py       the open invoice: lines, discounts, totals, completion
 pharma_track/catalog.py    items, batches, prices (in memory; swap for SQL)

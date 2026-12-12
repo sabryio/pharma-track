@@ -30,6 +30,19 @@ export class MarqueeView extends View {
   }
 }
 
+/** The band under the status bar: the support hotline on one side, the session note on the other. */
+export class FooterBandView extends View {
+  constructor(private readonly config: Pick<AppConfig, "hotline" | "sessionNote">) {
+    super();
+  }
+
+  protected build(): HTMLElement {
+    return h("div", { class: "footer" },
+      h("span", { class: "hotline", text: this.config.hotline }),
+      h("span", { class: "note", text: this.config.sessionNote }));
+  }
+}
+
 export class StatusBarView extends View {
   private time!: HTMLElement;
   private timer: number | undefined;

@@ -11,6 +11,7 @@ import { StandardPricing } from "../src/domain/pricing/StandardPricing";
 import { INVOICE_SEED, PRODUCTS } from "../src/infrastructure/seed";
 import { InMemoryProductRepository } from "../src/infrastructure/InMemoryProductRepository";
 import { DomainError } from "../src/shared/errors";
+import { GRID_COLUMNS, GRID_WIDTH } from "../src/ui/gridColumns";
 import { EventBus } from "../src/shared/EventBus";
 
 const aspirin = PRODUCTS[0] as Product;
@@ -79,5 +80,50 @@ describe("InvoiceService", () => {
     service.select(0);
     service.removeSelected();
     assert.equal(snapshot()?.lines.length, 0);
+  });
+});
+
+describe("grid columns", () => {
+  it("are the reference screen's nineteen, in its order, at its widths", () => {
+    assert.deepEqual(
+      GRID_COLUMNS.map((c) => c.label),
+      [
+        "م.الصنف", "أسم الصنف", "الوحدة", "ن.الصلاحية", "الكمية", "س.البيع", "الرصيد",
+        "حد الطلب", "قيمة ب", "قيمة ج", "خصم %", "خصم ف", "م.الربح", "التكلفة", "ضريبة",
+        "ت.ربح ف", "مكان الصنف", "الشركة", "ملاحظات",
+      ],
+    );
+    assert.equal(GRID_WIDTH, 1185);
+  });
+
+  it("print each column's audited decimals", () => {
+    const line = new InvoiceLine(aspirin, 1, 0, 0);
+    const cell = (id: string): string => {
+      const column = GRID_COLUMNS.find((c) => c.id === id);
+      assert.ok(column?.get, `no column ${id}`);
+      return column.get(line);
+    };
+    assert.equal(cell("price"), "62.02");
+    assert.equal(cell("balance"), "25.00");
+    assert.equal(cell("reorder"), "2.00");
+    assert.equal(cell("gross"), "62.02");
+    assert.equal(cell("net"), "62.02");
+    assert.equal(cell("cost"), "59.068");
+    assert.equal(cell("margin"), "24.271");
+    assert.equal(cell("discPct"), "0.00");
+    assert.equal(cell("discVal"), ".00");
+    assert.equal(cell("profit"), "4.76");
+  });
+});
+
+describe("opening state", () => {
+  it("comes from the seed, not from the composition root", async () => {
+    const invoice = new InvoiceService(
+      new InMemoryProductRepository(PRODUCTS),
+      new EventBus<AppEvents>(),
+      { ...INVOICE_SEED, openingLines: ["63987", "10452"] },
+    );
+    await invoice.openFromSeed();
+    assert.deepEqual(invoice.snapshot().lines.map((l) => l.product.code), ["63987", "10452"]);
   });
 });
