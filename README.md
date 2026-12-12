@@ -16,6 +16,16 @@ window). The screen it was matched against is
 region-by-region crops of the two, with the measured offsets, are in
 [`docs/screenshots/reference-comparison.png`](docs/screenshots/reference-comparison.png).
 
+Two more renders show the app rather than the reference: the launch state, with
+no invoice lines ([launch-empty.png](docs/screenshots/launch-empty.png)), and the
+same screen after a different item is added
+([second-item.png](docs/screenshots/second-item.png)):
+
+```bash
+python tools/screenshot.py --out /tmp/launch-empty.png
+python tools/screenshot.py --seed-item 64120 --out /tmp/second-item.png
+```
+
 The comparison render is seeded with the reference's own invoice values
 (`--fixture reference`, `tools/reference_fixture.py`) so the pixel comparison
 measures geometry and typography instead of the difference between two sets of

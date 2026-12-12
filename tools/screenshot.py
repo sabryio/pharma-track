@@ -221,8 +221,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--seed-item",
-        default="63987",
-        help="item code the harness adds through add_item before the shot ('' to skip)",
+        default="",
+        help="item code the harness adds through add_item before the shot (default: none)",
     )
     args = parser.parse_args()
 
