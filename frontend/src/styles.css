@@ -629,8 +629,15 @@ button {
   color: #000;
 }
 
+.grid__row--blank.grid__row--selected td {
+  background: #0078d7;
+  color: #fff;
+}
+
+/* The reference right-aligns numbers in its RTL grid, the same side the
+   text starts on. */
 .grid__cell--end {
-  text-align: left;
+  text-align: right;
 }
 
 .grid__cell--center {
@@ -644,6 +651,18 @@ button {
 .grid__cell--active {
   outline: 1px solid #ffffff;
   outline-offset: -2px;
+}
+
+/* The price, tier-value and discount columns carry their meaning in colour,
+   as the reference paints them, and keep it on the selected row too. */
+.grid td.grid__cell--tone-price,
+.grid__row--selected td.grid__cell--tone-price {
+  color: #0000c8;
+}
+
+.grid td.grid__cell--tone-alert,
+.grid__row--selected td.grid__cell--tone-alert {
+  color: #c00000;
 }
 
 /* The product name is longer than its column in the reference too, and the

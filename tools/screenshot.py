@@ -36,9 +36,12 @@ HARNESS_FONT = ROOT / "tools" / "fonts" / "tahoma.ttf"
 
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
+if str(ROOT / "tools") not in sys.path:
+    sys.path.insert(0, str(ROOT / "tools"))
 
 from orpc_bridge import SubscriptionHub  # noqa: E402
 from pharma_track.api import PharmacyApi  # noqa: E402
+from pharma_track.catalog import Catalog  # noqa: E402
 
 
 class StandInState:
@@ -211,6 +214,12 @@ def main() -> None:
     parser.add_argument("--out", type=Path, default=Path("/tmp/pharma-track-screen.png"))
     parser.add_argument("--settle-ms", type=int, default=1500)
     parser.add_argument(
+        "--fixture",
+        choices=["demo", "reference"],
+        default="demo",
+        help="'reference' renders the reference screenshot's own invoice values",
+    )
+    parser.add_argument(
         "--seed-item",
         default="63987",
         help="item code the harness adds through add_item before the shot ('' to skip)",
@@ -222,7 +231,12 @@ def main() -> None:
 
     window = StandInWindow()
     hub = SubscriptionHub(ready_timeout=10.0, max_pending=1024)
-    api = PharmacyApi(hub)
+    if args.fixture == "reference":
+        from reference_fixture import ReferenceSession  # noqa: PLC0415
+
+        api = PharmacyApi(hub, session=ReferenceSession(Catalog()))
+    else:
+        api = PharmacyApi(hub)
     api.attach_window(window)
 
     if args.seed_item:

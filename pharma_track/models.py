@@ -63,6 +63,8 @@ class GridColumn(BaseModel):
     editable: bool = False
     #: Decimal places a money or percent cell shows.
     decimals: int = Field(default=2, ge=0, le=4)
+    #: How the cell is painted: plain ink, a price, or an alert.
+    tone: Literal["plain", "price", "alert"] = "plain"
 
 
 class InvoiceTypeOption(BaseModel):

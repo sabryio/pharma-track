@@ -117,10 +117,11 @@ export function ItemsGrid({
             </tr>
           </thead>
           <tbody>
-            {lines.map((line, index) => {
+            {lines.map((line) => {
               const values = lineValues(line);
+              const isCurrent = activeCell?.lineNo === line.line_no;
               return (
-                <tr key={line.line_no} className={index === 0 ? "grid__row--selected" : ""}>
+                <tr key={line.line_no} className={isCurrent ? "grid__row--selected" : ""}>
                   {columns.map((column) => {
                     const isActive =
                       activeCell?.lineNo === line.line_no && activeCell.columnKey === column.key;
@@ -130,6 +131,7 @@ export function ItemsGrid({
                         key={column.key}
                         className={[
                           `grid__cell--${column.align}`,
+                          column.tone === "plain" ? "" : `grid__cell--tone-${column.tone}`,
                           column.key === "name" ? "grid__cell--spill" : "",
                           isActive ? "grid__cell--active" : "",
                         ]
@@ -168,7 +170,7 @@ export function ItemsGrid({
                 </tr>
               );
             })}
-            <tr className="grid__row--blank">
+            <tr className={activeCell === null ? "grid__row--blank grid__row--selected" : "grid__row--blank"}>
               {columns.map((column) => (
                 <td key={column.key} className={`grid__cell--${column.align}`}>
                   {blankValue(column)}

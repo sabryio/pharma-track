@@ -16,6 +16,12 @@ window). The screen it was matched against is
 region-by-region crops of the two, with the measured offsets, are in
 [`docs/screenshots/reference-comparison.png`](docs/screenshots/reference-comparison.png).
 
+The comparison render is seeded with the reference's own invoice values
+(`--fixture reference`, `tools/reference_fixture.py`) so the pixel comparison
+measures geometry and typography instead of the difference between two sets of
+digits. The fixture is a harness switch only: the app always opens on an empty
+invoice and nothing in `pharma_track` imports it.
+
 ## Run it
 
 ```bash
@@ -33,11 +39,14 @@ To render the built bundle and screenshot it on a machine without a web engine
 (this is how the image above was produced):
 
 ```bash
-sh tools/fetch-font.sh          # Tahoma-metric face, harness only, not committed
-python tools/screenshot.py --out /tmp/screen.png
+sh tools/fetch-font.sh                                    # Tahoma-metric face, harness only
+python tools/screenshot.py --fixture reference --out /tmp/screen.png
 python tools/compare.py --render /tmp/screen.png --out /tmp/compare.png
 python tools/landmarks.py --render /tmp/screen.png
 ```
+
+`--fixture reference` renders the reference screenshot's own invoice values;
+leave it out to render the demo invoice the app really opens with.
 
 `screenshot.py` serves `dist/` with a stand-in for `window.pywebview` that calls
 the real Python procedures over localhost, so the bridge, the subscription hub
@@ -113,8 +122,14 @@ Matched, measured against the reference:
 * the band structure: 12px menu bar, 35px title band, invoice header with the
   totals strip, item grid, horizontal scrollbar, then the info strip, the
   warning ticker, the status bar and the footer band;
-* the palette and the density: flat 1px borders, `#0078D7` selected row,
-  `#F0F0F0` window, Tahoma first in the font stack, 10px grid text, 16px rows.
+* the palette and the density: flat 1px borders, `#0078D7` entry row,
+  `#F0F0F0` window, Tahoma first in the font stack, 10px grid text, 16px rows;
+* the cell colouring that carries meaning: the price, tier-value and discount
+  columns in `#0000C8`, the discount percentage in `#C00000`, both kept on the
+  blue row, as the reference paints them;
+* the blue row is the entry row (the empty one at the bottom of the grid), not
+  the first filled line, and numbers are right-aligned the way the reference
+  aligns them in its right-to-left grid.
 
 Not matched, and why:
 

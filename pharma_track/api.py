@@ -42,10 +42,21 @@ logger = logging.getLogger(__name__)
 class PharmacyApi(Bridge):
     """The backend of the sales-invoice screen."""
 
-    def __init__(self, hub: SubscriptionHub | None = None, catalog: Catalog | None = None) -> None:
+    def __init__(
+        self,
+        hub: SubscriptionHub | None = None,
+        catalog: Catalog | None = None,
+        session: SaleSession | None = None,
+    ) -> None:
+        """Wires the screen's backend.
+
+        ``session`` exists for the screenshot harness, which can render the
+        screen against a fixture invoice; the app always passes nothing and
+        gets a fresh session on the real catalogue.
+        """
         super().__init__(hub)
         self._catalog = catalog if catalog is not None else Catalog()
-        self._sale = SaleSession(self._catalog)
+        self._sale = session if session is not None else SaleSession(self._catalog)
         self._sale_broadcaster = SaleBroadcaster(self.hub, self._sale.state)
         self._clock = SessionClock(self.hub, now_clock)
 

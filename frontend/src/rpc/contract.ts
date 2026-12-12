@@ -40,6 +40,7 @@ export const GridColumnSchema = z.object({
   kind: ColumnKind,
   editable: z.boolean(),
   decimals: z.number().int(),
+  tone: z.enum(["plain", "price", "alert"]),
 });
 
 export const InvoiceTypeOptionSchema = z.object({
