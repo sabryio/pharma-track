@@ -83,7 +83,7 @@ button {
   align-items: stretch;
   justify-content: flex-start;
   padding: 0 2px;
-  background: #f2f2f2;
+  background: #f6f6f6;
   border-bottom: 1px solid #c0c0c0;
 }
 
@@ -155,7 +155,7 @@ button {
   flex-direction: column;
   align-items: stretch;
   padding: 0 0 0;
-  background: #e9eaeb;
+  background: #f0f0f0;
   border-left: 1px solid #c0c0c0;
 }
 
@@ -601,7 +601,7 @@ button {
   padding: 0 1px;
   border-left: 1px solid #c0c0c0;
   border-bottom: 1px solid #a0a0a0;
-  background: #e4e5e6;
+  background: #ededec;
   font-size: 10px;
   font-weight: bold;
   text-align: center;
@@ -734,7 +734,7 @@ button {
   align-items: center;
   gap: 5px;
   padding: 0 4px;
-  background: #f0f0f0;
+  background: #e6e6e6;
   font-size: 10px;
 }
 
